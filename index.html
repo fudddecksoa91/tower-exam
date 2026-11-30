@@ -140,15 +140,21 @@ $("next").onclick = () => {
   }
 };
 
-function finish() {
-  if (answers.some(a => a === null)) return;
+  $("next").disabled = true;
+  $("next").textContent = "Отправка результата…";
 
-  if (!tg || !tg.initData) {
-    $("resultTitle").textContent = "Откройте экзамен через Telegram";
-    $("score").textContent = "Результат можно отправить только из Telegram.";
+  try {
+    tg.sendData(JSON.stringify({answers: answers}));
     $("quiz").classList.add("hidden");
     $("result").classList.remove("hidden");
-    return;
+    $("resultTitle").textContent = "Ответы отправлены!";
+    $("score").textContent = "Бот проверит ответы и сообщит результат.";
+    $("details").textContent = "Не закрывайте Telegram, пока бот не ответит.";
+  } catch (e) {
+    $("next").disabled = false;
+    $("next").textContent = "Повторить отправку";
+    alert("Не удалось отправить ответы. Закройте экзамен и откройте его через кнопку в боте.");
+  }
   }
 
   $("next").disabled = true;
