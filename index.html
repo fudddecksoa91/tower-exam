@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="ru">
 <head>
@@ -47,6 +48,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <p id="details" class="muted"></p>
 </section>
 </main>
+
 <script>
 const questions = [
 {"q":"Какие основные нарушения существуют в чате?","a":["Реклама, спам, флуд, оскорбление.","Гриф, слив личной информации.","Обход наказания, шок-контент, гриферство."]},
@@ -97,7 +99,10 @@ const questions = [
 ];
 
 const tg = window.Telegram?.WebApp;
-if (tg) { tg.ready(); tg.expand(); }
+if (tg) {
+  tg.ready();
+  tg.expand();
+}
 
 const letters = ["А","Б","В"];
 let current = 0;
@@ -106,33 +111,41 @@ const $ = id => document.getElementById(id);
 
 function render() {
   const item = questions[current];
-  $("counter").textContent = `Вопрос ${current+1} из ${questions.length}`;
-  $("number").textContent = `ВОПРОС ${current+1}`;
+
+  $("counter").textContent = `Вопрос ${current + 1} из ${questions.length}`;
+  $("number").textContent = `ВОПРОС ${current + 1}`;
   $("question").textContent = item.q;
-  $("bar").style.width = `${current/questions.length*100}%`;
+  $("bar").style.width = `${(current + 1) / questions.length * 100}%`;
   $("answers").innerHTML = "";
 
-  item.a.forEach((answer,i) => {
+  item.a.forEach((answer, i) => {
     const b = document.createElement("button");
     b.className = "option" + (answers[current] === letters[i] ? " selected" : "");
     b.textContent = `${letters[i]}. ${answer}`;
     b.type = "button";
+
     b.onclick = () => {
       answers[current] = letters[i];
+
       [...$("answers").children].forEach(x => x.classList.remove("selected"));
       b.classList.add("selected");
+
       $("next").disabled = false;
     };
+
     $("answers").appendChild(b);
   });
 
   $("next").disabled = answers[current] === null;
-  $("next").textContent = current === questions.length-1 ? "Завершить экзамен" : "Далее";
+  $("next").textContent = current === questions.length - 1
+    ? "Завершить экзамен"
+    : "Далее";
 }
 
 $("next").onclick = () => {
   if (answers[current] === null) return;
-  if (current < questions.length-1) {
+
+  if (current < questions.length - 1) {
     current++;
     render();
   } else {
@@ -140,21 +153,15 @@ $("next").onclick = () => {
   }
 };
 
-  $("next").disabled = true;
-  $("next").textContent = "Отправка результата…";
+function finish() {
+  if (answers.some(a => a === null)) return;
 
-  try {
-    tg.sendData(JSON.stringify({answers: answers}));
+  if (!tg || typeof tg.sendData !== "function") {
+    $("resultTitle").textContent = "Ошибка запуска";
+    $("score").textContent = "Откройте экзамен через кнопку в Telegram.";
     $("quiz").classList.add("hidden");
     $("result").classList.remove("hidden");
-    $("resultTitle").textContent = "Ответы отправлены!";
-    $("score").textContent = "Бот проверит ответы и сообщит результат.";
-    $("details").textContent = "Не закрывайте Telegram, пока бот не ответит.";
-  } catch (e) {
-    $("next").disabled = false;
-    $("next").textContent = "Повторить отправку";
-    alert("Не удалось отправить ответы. Закройте экзамен и откройте его через кнопку в боте.");
-  }
+    return;
   }
 
   $("next").disabled = true;
@@ -162,15 +169,18 @@ $("next").onclick = () => {
 
   try {
     tg.sendData(JSON.stringify({answers: answers}));
+
     $("quiz").classList.add("hidden");
     $("result").classList.remove("hidden");
-    $("resultTitle").textContent = "Ответы отправлены!";
-    $("score").textContent = "Бот проверит ответы и сообщит результат.";
-    $("details").textContent = "Не закрывайте Telegram, пока бот не ответит.";
+    $("resultTitle").textContent = "Результат отправляется";
+    $("score").textContent = "Ожидайте ответа бота.";
+    $("details").textContent = "Ожидайте сообщения от бота в Telegram.";
   } catch (e) {
     $("next").disabled = false;
     $("next").textContent = "Повторить отправку";
-    alert("Не удалось отправить ответы. Закройте экзамен и откройте его через кнопку в боте.");
+    $("resultTitle").textContent = "Ошибка отправки";
+    $("score").textContent = "Не удалось отправить ответы.";
+    $("details").textContent = "Откройте экзамен заново через бота.";
   }
 }
 
