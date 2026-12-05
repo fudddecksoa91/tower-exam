@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#171923">
+<title>Экзамен — Tower of Chat</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#171923;--card:#222633;--text:#f4f5f8;--muted:#aeb5c4;--accent:#7c6cf2;--border:#394052}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif;padding:18px 14px 32px}
+main{max-width:620px;margin:auto}
+header{margin:6px 0 20px}
+h1{font-size:25px;margin:0 0 5px}
+.muted{color:var(--muted);font-size:14px}
+.progress{height:7px;background:#34394a;border-radius:9px;overflow:hidden;margin:16px 0 8px}
+#bar{height:100%;width:0;background:var(--accent);transition:width .2s}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px;margin-top:14px}
+#question{font-size:19px;font-weight:700;margin:8px 0 18px}
+textarea{display:block;width:100%;min-height:150px;resize:vertical;background:#171b27;color:var(--text);border:1px solid var(--border);border-radius:12px;padding:13px;font:inherit}
+textarea:focus{outline:2px solid var(--accent)}
+button.primary{width:100%;border:0;border-radius:12px;background:var(--accent);color:white;padding:15px;font-size:16px;font-weight:700;margin-top:16px;cursor:pointer}
+button.secondary{width:100%;border:1px solid var(--border);border-radius:12px;background:#2b3140;color:var(--text);padding:13px;font-size:15px;margin-top:10px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.small{font-size:13px;color:var(--muted)}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>📝 Экзамен для стажёров</h1>
+<div class="muted">Tower of Chat · 30 письменных вопросов</div>
+<div class="progress"><div id="bar"></div></div>
+<div class="muted" id="counter">Вопрос 1 из 30</div>
+</header>
+<section class="card" id="quiz">
+<div class="muted" id="number"></div>
+<div id="question"></div>
+<textarea id="answer" maxlength="500" placeholder="Введите свой ответ..."></textarea>
+<div class="small" id="hint">Ответ обязателен. Не отправляйте пустое поле.</div>
+<button class="primary" id="next" disabled>Далее</button>
+<button class="secondary hidden" id="back" type="button">Назад</button>
+</section>
+<section class="card hidden" id="review">
+<h2>Проверьте ответы</h2>
+<p class="muted">Вы заполнили все 30 вопросов. После отправки изменить ответы будет нельзя.</p>
+<button class="primary" id="send">Отправить ответы</button>
+<button class="secondary" id="edit">Вернуться к ответам</button>
+</section>
+<section class="card hidden" id="done">
+<h2>Ответы отправлены</h2>
+<p>Ваша работа передана проверяющим. Ожидайте решения администрации в личном чате с ботом.</p>
+</section>
+</main>
+<script>
+const questions = ["Какие основные нарушения существуют в чате?", "Что считается флудом?", "Как поступите, если ваш друг нарушит правила?", "Что делать, если вы случайно наказали невиновного участника?", "Для чего предназначен бот Iris?", "Как посмотреть информацию об участнике?", "Какие команды 3 в основном помогают модерировать чат?", "Что такое злоупотребление полномочиями?", "Что важнее: личное мнение или правила чата?", "Как правильно принимать критику от старшей администрации?", "Если участник отправил запрещённый материал под блюром, считается ли это нарушением?", "Если участник написал одно и то же сообщение несколько раз, какое это нарушение?", "Если человек намеренно пытается вызвать конфликт между участниками, что нужно сделать?", "Что относится к дискриминации?", "Как снять мут?", "Как заблокировать участника?", "Нужно ли объяснять участнику причину наказания?", "Что важнее для администратора: активность или качество модерации?", "Можно ли обсуждать внутренние решения администрации с обычными участниками?", "Участник написал: «Ну давай, накажи меня, если сможешь». Является ли это провокацией?", "Человек написал: «Мама твоя». Как можно классифицировать сообщение?", "Участник отправил длинное сообщение из множества бессмысленных символов. Какое это нарушение?", "Человек попросил денег у участника, который показал свой баланс. Является ли это нарушением?", "Человек публикует провокационные высказывания о национальности или религии. Как поступите?", "За что отвечает пункт №4 правил чата?", "За что отвечает пункт №6 правил чата?", "Чем варн отличается от предупреждения?", "Что такое апелляция?", "Чем жалоба отличается от репорта?", "Как узнать ID участника?"];
+const tg = window.Telegram?.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+const $ = id => document.getElementById(id);
+const order = questions.map((q,i)=>({id:i+1,q}));
+// Перемешиваем порядок вопросов для каждой новой попытки.
+for(let i=order.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1));
+  [order[i],order[j]]=[order[j],order[i]];
+}
+let current=0;
+const answers=Array(questions.length).fill("");
+function render(){
+  $("counter").textContent=`Вопрос ${current+1} из ${order.length}`;
+  $("number").textContent=`ВОПРОС ${current+1}`;
+  $("question").textContent=order[current].q;
+  $("bar").style.width=`${current/order.length*100}%`;
+  $("answer").value=answers[current];
+  $("next").textContent=current===order.length-1?"Проверить ответы":"Далее";
+  $("next").disabled=!answers[current].trim();
+  $("back").classList.toggle("hidden",current===0);
+}
+$("answer").addEventListener("input",()=>{
+  answers[current]=$("answer").value;
+  $("next").disabled=!answers[current].trim();
+});
+$("next").onclick=()=>{
+  answers[current]=$("answer").value;
+  if(!answers[current].trim())return;
+  if(current<order.length-1){current++;render();}
+  else{
+    $("quiz").classList.add("hidden");
+    $("review").classList.remove("hidden");
+    $("bar").style.width="100%";
+    $("counter").textContent="Все вопросы заполнены";
+  }
+};
+$("back").onclick=()=>{
+  answers[current]=$("answer").value;
+  if(current>0){current--;render();}
+};
+$("edit").onclick=()=>{
+  $("review").classList.add("hidden");
+  $("quiz").classList.remove("hidden");
+  current=0;render();
+};
+$("send").onclick=()=>{
+  const payload={answers:order.map((item,i)=>({id:item.id,answer:answers[i].trim()}))};
+  if(payload.answers.some(x=>!x.answer)){
+    alert("Заполните все вопросы.");
+    return;
+  }
+  const data=JSON.stringify(payload);
+  // Telegram WebApp sendData ограничен размером данных.
+  if(new TextEncoder().encode(data).length>3900){
+    alert("Ответы получились слишком длинными. Вернитесь и немного сократите их, затем отправьте снова.");
+    return;
+  }
+  if(!tg || !tg.sendData){
+    alert("Откройте экзамен через Telegram, используя кнопку бота.");
+    return;
+  }
+  $("send").disabled=true;
+  tg.sendData(data);
+};
+render();
+</script>
+</body>
+</html>
