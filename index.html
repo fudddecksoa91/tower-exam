@@ -7,9 +7,18 @@
 <title>Экзамен — Tower of Chat</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-:root{--bg:#171923;--card:#222633;--text:#f4f5f8;--muted:#aeb5c4;--accent:#7c6cf2;--border:#394052}
+:root{--bg: transparent;--card:#222633;--text:#f4f5f8;--muted:#aeb5c4;--accent:#7c6cf2;--border:#394052}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif;padding:18px 14px 32px}
+body{
+  margin:0;
+  background:
+    linear-gradient(rgba(15,15,25,.45),rgba(15,15,25,.65)),
+    url("background.jpg") center center / cover fixed no-repeat;
+  color:var(--text);
+  font:16px/1.45 system-ui,sans-serif;
+  padding:18px 14px 32px;
+  min-height:100vh;
+}
 main{max-width:620px;margin:auto}
 header{margin:6px 0 20px}
 h1{font-size:25px;margin:0 0 5px}
